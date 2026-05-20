@@ -1,0 +1,54 @@
+# 全国天气大数据分析平台实施步骤
+
+## 1. 数据爬取
+```bash
+# 切换到项目目录
+D:
+cd workspace\short-video-analyzer
+
+# 运行数据爬取脚本
+python src/python/weather_crawler.py
+```
+
+## 2. 构建和运行Spring Boot服务
+```bash
+# 手动删除target目录（解决文件占用问题）
+rd /s /q target
+
+# 构建项目
+mvn clean package
+
+# 运行Spring Boot服务
+java -jar target/weather-analytics-1.0.0.jar
+```
+
+## 3. 上传数据到HDFS
+```bash
+# 使用POST方法
+curl -X POST http://localhost:8080/weather/upload
+```
+
+## 4. 初始化Hive库表
+```bash
+# 使用POST方法
+curl -X POST http://localhost:8080/weather/init-schema
+```
+
+## 5. 启动Hive服务（在Linux服务器上）
+```bash
+# 启动Hive Metastore
+nohup hive --service metastore > /var/log/hive-metastore.log 2>&1 &
+
+# 启动HiveServer2
+nohup hive --service hiveserver2 > /var/log/hive-server2.log 2>&1 &
+
+# 检查服务状态
+ps -ef | grep metastore
+ps -ef | grep HiveServer2
+```
+
+## 6. 执行Spark分析（在Linux服务器上）
+```bash
+# 执行Spark分析
+spark-submit \
+  --master local[*] \

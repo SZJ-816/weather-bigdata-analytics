@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: weather-analytics
+
+hdfs:
+  uri: hdfs://192.168.146.128:9000
+  user: root
+
+file:
+  local:
+    weather: data/weather_data.csv
+  hdfs:
+    weather-dir: /bigdata/input/weather
+
+hive:
+  jdbc:
+    url: jdbc:hive2://192.168.146.128:10000/
+    username: hive
+    password: ""
+    driver-class-name: org.apache.hive.jdbc.HiveDriver
+    max-active: 10
+    max-idle: 5
+    min-idle: 2
+    max-wait: 60000
