@@ -31,8 +31,7 @@ plt.style.use("ggplot")
 
 app = Flask(__name__)
 
-# 项目根目录
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_PATH = os.path.join(PROJECT_ROOT, "data", "weather_data.csv")
 IMAGES_DIR = os.path.join(PROJECT_ROOT, "visual_results")
 
@@ -141,6 +140,7 @@ def generate_avg_temp_chart():
     
     # 更新缓存
     cache['temp_chart'] = img_base64
+    cache['last_update'] = current_time
     return img_base64
 
 def generate_weather_dist_chart():
@@ -231,6 +231,7 @@ def generate_weather_dist_chart():
     
     # 更新缓存
     cache['dist_chart'] = img_base64
+    cache['last_update'] = current_time
     return img_base64
 
 def generate_temp_trend_chart():
@@ -297,11 +298,11 @@ def generate_temp_trend_chart():
     
     # 更新缓存
     cache['trend_chart'] = img_base64
+    cache['last_update'] = current_time
     return img_base64
 
 def get_weather_data():
     """获取天气数据"""
-    # 检查缓存
     current_time = time.time()
     if cache['weather_data'] and (current_time - cache['last_update'] < CACHE_DURATION):
         return cache['weather_data']
@@ -309,8 +310,8 @@ def get_weather_data():
     try:
         df = pd.read_csv(DATA_PATH)
         data = df.head(50).to_dict('records')
-        # 更新缓存
         cache['weather_data'] = data
+        cache['last_update'] = current_time
         return data
     except FileNotFoundError:
         return []
@@ -406,6 +407,7 @@ def generate_city_dist_chart():
     
     # 更新缓存
     cache['city_dist_chart'] = img_base64
+    cache['last_update'] = current_time
     return img_base64
 
 def generate_temp_range_chart():
@@ -505,11 +507,11 @@ def generate_temp_range_chart():
     
     # 更新缓存
     cache['temp_range_chart'] = img_base64
+    cache['last_update'] = current_time
     return img_base64
 
 def get_detail_weather_data():
     """获取详细天气数据"""
-    # 检查缓存
     current_time = time.time()
     if cache['detail_weather_data'] and (current_time - cache['last_update'] < CACHE_DURATION):
         return cache['detail_weather_data']
@@ -518,7 +520,6 @@ def get_detail_weather_data():
         df = pd.read_csv(DATA_PATH)
         df['max_temp'] = df['temp'].apply(parse_temp)
         
-        # 按城市分组计算统计数据
         city_stats = df.groupby('city').agg(
             avg_temp=('max_temp', 'mean'),
             weather=('weather', lambda x: x.mode()[0] if not x.mode().empty else '未知'),
@@ -527,8 +528,8 @@ def get_detail_weather_data():
         ).reset_index()
         
         data = city_stats.to_dict('records')
-        # 更新缓存
         cache['detail_weather_data'] = data
+        cache['last_update'] = current_time
         return data
     except FileNotFoundError:
         return []
@@ -575,10 +576,16 @@ def refresh_all():
         print("[2/5] 连接VM上传HDFS...")
         client = paramiko.SSHClient()
         client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        key = paramiko.Ed25519Key.from_private_key_file(
-            os.path.join(os.environ['USERPROFILE'], '.ssh', 'id_ed25519'),
-            password='123456'
-        )
+        key_password = os.environ.get('SSH_KEY_PASSWORD', '')
+        if key_password:
+            key = paramiko.Ed25519Key.from_private_key_file(
+                os.path.join(os.environ['USERPROFILE'], '.ssh', 'id_ed25519'),
+                password=key_password
+            )
+        else:
+            key = paramiko.Ed25519Key.from_private_key_file(
+                os.path.join(os.environ['USERPROFILE'], '.ssh', 'id_ed25519')
+            )
         client.connect('192.168.146.128', 22, 'root', pkey=key, timeout=30)
         
         # 上传本地文件到VM

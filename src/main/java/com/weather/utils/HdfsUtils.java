@@ -59,7 +59,8 @@ public class HdfsUtils {
         try {
             RemoteIterator<LocatedFileStatus> it = fs.listFiles(new Path(dir), false);
             while (it.hasNext()) {
-                list.add(it.next().getPath().toString());
+                LocatedFileStatus file = it.next();
+                list.add(file.getPath().toString());
             }
         } catch (Exception e) {
             log.error("列文件失败 {}", dir, e);

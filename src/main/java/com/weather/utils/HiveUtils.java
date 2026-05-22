@@ -49,7 +49,7 @@ public class HiveUtils {
         JSONArray arr = new JSONArray();
         try (Connection conn = dataSource.getConnection();
              Statement st = conn.createStatement()) {
-            st.execute("set hive.execution.engine=mr");
+            st.execute("set hive.execution.engine=tez");
             ResultSet rs = st.executeQuery(sql);
             ResultSetMetaData md = rs.getMetaData();
             int colCount = md.getColumnCount();

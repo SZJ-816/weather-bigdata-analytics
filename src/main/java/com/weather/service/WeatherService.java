@@ -36,6 +36,9 @@ public class WeatherService {
     @Value("${hdfs.uri}")
     private String hdfsUri;
 
+    @Value("${python.script.path:src/python/weather_crawler.py}")
+    private String pythonScriptPath;
+
     /**
      * 爬取天气数据（调用Python脚本）
      */
@@ -43,8 +46,11 @@ public class WeatherService {
         try {
             log.info("开始爬取天气数据...");
             
-            // Python脚本路径
-            String pythonScript = "D:\\workspace\\short-video-analyzer\\src\\python\\weather_crawler.py";
+            String pythonScript = pythonScriptPath;
+            if (!new File(pythonScript).isAbsolute()) {
+                pythonScript = System.getProperty("user.dir") + "/" + pythonScript;
+            }
+            log.info("Python脚本路径: {}", pythonScript);
             
             ProcessBuilder pb = new ProcessBuilder("python", pythonScript);
             pb.redirectErrorStream(true);
@@ -80,7 +86,9 @@ public class WeatherService {
             log.error("本地文件不存在: {}", localWeatherFile);
             return false;
         }
-        String hdfsPath = hdfsUri + hdfsWeatherDir + "/weather_data.csv";
+        String hdfsDir = hdfsUri + hdfsWeatherDir;
+        hdfsUtils.mkdirs(hdfsDir);
+        String hdfsPath = hdfsDir + "/weather_data.csv";
         return hdfsUtils.upload(localWeatherFile, hdfsPath);
     }
 
@@ -91,8 +99,7 @@ public class WeatherService {
         try {
             log.info("开始加载数据到Hive...");
             
-            // 执行Hive加载
-            String sql = "LOAD DATA LOCAL INPATH '/root/weather_data.csv' INTO TABLE weather_db.weather_raw";
+            String sql = "LOAD DATA LOCAL INPATH '" + localWeatherFile + "' INTO TABLE weather_db.weather_raw";
             boolean success = hiveUtils.exec(sql);
             
             if (success) {
@@ -162,7 +169,7 @@ public class WeatherService {
             return false;
         }
 
-        String loadDataSql = "LOAD DATA LOCAL INPATH '/root/weather_data.csv' " +
+        String loadDataSql = "LOAD DATA LOCAL INPATH '" + localWeatherFile + "' " +
                 "INTO TABLE weather_db.weather_raw";
         if (!hiveUtils.exec(loadDataSql)) {
             log.error("加载数据失败");

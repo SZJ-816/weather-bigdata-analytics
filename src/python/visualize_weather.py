@@ -27,14 +27,12 @@ def parse_temp(temp_str):
     if pd.isna(temp_str) or not isinstance(temp_str, str):
         return None
     
-    # 处理 "18.8/8.3°C" 格式
     if "/" in temp_str:
         try:
-            _, max_temp = temp_str.replace("°C", "").split("/")
+            max_temp, min_temp = temp_str.replace("°C", "").split("/")
             return float(max_temp)
         except:
             return None
-    # 处理 "14.1°C" 格式
     elif "°C" in temp_str:
         try:
             return float(temp_str.replace("°C", ""))
@@ -162,9 +160,8 @@ def generate_temp_trend_chart(csv_path):
 if __name__ == "__main__":
     print("生成天气可视化图表...")
     
-    # 获取脚本所在目录和项目名称
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    project_root = os.path.dirname(os.path.dirname(script_dir))
+    project_root = os.path.dirname(script_dir)
     data_path = os.path.join(project_root, "data", "weather_data.csv")
     output_dir = os.path.join(project_root, "visual_results")
     

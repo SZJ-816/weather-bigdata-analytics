@@ -6,6 +6,10 @@ hdfs:
   uri: hdfs://192.168.146.128:9000
   user: root
 
+python:
+  script:
+    path: src/python/weather_crawler.py
+
 file:
   local:
     weather: data/weather_data.csv
