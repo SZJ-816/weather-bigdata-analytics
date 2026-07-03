@@ -1,28 +1,23 @@
+server:
+  port: 8080
+
 spring:
   application:
     name: weather-analytics
 
-hdfs:
-  uri: hdfs://192.168.146.128:9000
-  user: root
-
-python:
-  script:
-    path: src/python/weather_crawler.py
-
-file:
-  local:
-    weather: data/weather_data.csv
+hadoop:
   hdfs:
-    weather-dir: /bigdata/input/weather
-
+    namenode: hdfs://192.168.146.128:9000
+    replication: 1
+  
 hive:
+  metastore:
+    uri: thrift://192.168.146.128:9083
   jdbc:
-    url: jdbc:hive2://192.168.146.128:10000/
-    username: hive
-    password: ""
-    driver-class-name: org.apache.hive.jdbc.HiveDriver
-    max-active: 10
-    max-idle: 5
-    min-idle: 2
-    max-wait: 60000
+    url: jdbc:hive2://192.168.146.128:10000/weather_db
+    driver: org.apache.hive.jdbc.Hive2Driver
+
+logging:
+  level:
+    root: INFO
+    com.weather: DEBUG

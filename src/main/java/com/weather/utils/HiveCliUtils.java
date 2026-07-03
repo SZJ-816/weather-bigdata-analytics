@@ -1,29 +1,60 @@
 package com.weather.utils;
 
-import com.alibaba.fastjson.JSONArray;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 
-/**
- * 简化版 Hive CLI 工具，使用 JDBC 直接执行查询并返回 JSON。
- * 这里实现最基本的 execQuery 方法，满足 WeatherService 的需求。
- */
-@Component
 public class HiveCliUtils {
-    private static final Logger log = LoggerFactory.getLogger(HiveCliUtils.class);
-
-    private final HiveUtils hiveUtils;
-
-    @Autowired
-    public HiveCliUtils(HiveUtils hiveUtils) {
-        this.hiveUtils = hiveUtils;
+    
+    private static final String HIVE_HOME = "/opt/hive";
+    private static final String HIVE_CMD = HIVE_HOME + "/bin/hive";
+    
+    public static String execute(String sql) {
+        try {
+            ProcessBuilder pb = new ProcessBuilder(HIVE_CMD, "-e", sql);
+            pb.redirectErrorStream(true);
+            Process p = pb.start();
+            
+            BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()));
+            StringBuilder result = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                result.append(line).append("\n");
+            }
+            
+            int exitCode = p.waitFor();
+            if (exitCode != 0) {
+                return "Error: exit code " + exitCode;
+            }
+            return result.toString();
+        } catch (Exception e) {
+            return "Error: " + e.getMessage();
+        }
     }
-
-    /** 执行 SQL 并返回结果 JSONArray */
-    public JSONArray executeQuery(String sql) {
-        log.info("Hive CLI exec query: {}", sql);
-        return hiveUtils.query(sql);
+    
+    public static boolean initSchema() {
+        String createDb = "CREATE DATABASE IF NOT EXISTS weather_db";
+        String createTable = """
+            CREATE TABLE IF NOT EXISTS weather_db.weather_info (
+                city STRING,
+                type STRING,
+                temp STRING,
+                weather STRING,
+                wind STRING,
+                forecast_date STRING,
+                crawl_time STRING
+            )
+            ROW FORMAT DELIMITED
+            FIELDS TERMINATED BY ','
+            STORED AS TEXTFILE
+            LOCATION '/bigdata/input/weather'
+        """;
+        
+        String result1 = execute(createDb);
+        System.out.println("创建数据库: " + (result1.contains("OK") || result1.isEmpty() ? "成功" : result1));
+        
+        String result2 = execute(createTable);
+        System.out.println("创建表: " + (result2.contains("OK") || result2.isEmpty() ? "成功" : result2));
+        
+        return true;
     }
 }

@@ -1,68 +1,59 @@
 package com.weather.utils;
 
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.stereotype.Component;
-
-import javax.sql.DataSource;
 import java.sql.*;
 
-@Component
 public class HiveUtils {
-
-    private static final Logger log = LoggerFactory.getLogger(HiveUtils.class);
-
-    @Autowired
-    @Qualifier("hiveDataSource")
-    private DataSource dataSource;
-
-    /** 测试Hive连接 */
-    public boolean testConnection() {
-        try (Connection conn = dataSource.getConnection()) {
-            log.info("Hive connection test success");
-            return true;
+    
+    private static final String DRIVER_NAME = "org.apache.hive.jdbc.Hive2Driver";
+    private static final String URL = "jdbc:hive2://192.168.146.128:10000/weather_db";
+    
+    static {
+        try {
+            Class.forName(DRIVER_NAME);
+        } catch (ClassNotFoundException e) {
+            System.err.println("Hive驱动加载失败: " + e.getMessage());
+        }
+    }
+    
+    public Connection getConnection() {
+        try {
+            return DriverManager.getConnection(URL, "root", "");
         } catch (SQLException e) {
-            log.error("Hive connection test failed", e);
+            System.err.println("Hive连接失败: " + e.getMessage());
+            return null;
+        }
+    }
+    
+    public boolean execute(String sql) {
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement()) {
+            return stmt.execute(sql);
+        } catch (SQLException e) {
+            System.err.println("SQL执行失败: " + sql + " - " + e.getMessage());
             return false;
         }
     }
-
-    /** 执行任意 DDL/DML，返回是否成功 */
-    public boolean exec(String sql) {
-        try (Connection conn = dataSource.getConnection();
-             Statement st = conn.createStatement()) {
-            st.execute(sql);
-            log.info("Hive exec: {}", sql);
-            return true;
+    
+    public ResultSet query(String sql) {
+        try {
+            Connection conn = getConnection();
+            Statement stmt = conn.createStatement();
+            return stmt.executeQuery(sql);
         } catch (SQLException e) {
-            log.error("Hive exec error: {}", sql, e);
-            return false;
+            System.err.println("查询失败: " + e.getMessage());
+            return null;
         }
     }
-
-    /** 查询返回 JSON（FastJSON） */
-    public JSONArray query(String sql) {
-        JSONArray arr = new JSONArray();
-        try (Connection conn = dataSource.getConnection();
-             Statement st = conn.createStatement()) {
-            st.execute("set hive.execution.engine=tez");
-            ResultSet rs = st.executeQuery(sql);
-            ResultSetMetaData md = rs.getMetaData();
-            int colCount = md.getColumnCount();
-            while (rs.next()) {
-                JSONObject obj = new JSONObject();
-                for (int i = 1; i <= colCount; i++) {
-                    obj.put(md.getColumnLabel(i), rs.getObject(i));
-                }
-                arr.add(obj);
-            }
-        } catch (SQLException e) {
-            log.error("Hive query error: {}", sql, e);
-        }
-        return arr;
+    
+    public boolean createDatabase(String dbName) {
+        return execute("CREATE DATABASE IF NOT EXISTS " + dbName);
+    }
+    
+    public boolean createTable(String createSQL) {
+        return execute(createSQL);
+    }
+    
+    public void close() {
+        // Connection会被自动关闭
     }
 }

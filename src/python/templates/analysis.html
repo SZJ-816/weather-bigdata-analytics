@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据分析 - 全国天气大数据分析平台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Microsoft YaHei", Arial, sans-serif; background: #f5f7fa; }
+        .header { background: linear-gradient(135deg, #0066cc, #004499); color: white; padding: 20px; text-align: center; }
+        .header h1 { font-size: 28px; }
+        .nav { background: #333; }
+        .nav ul { list-style: none; display: flex; justify-content: center; flex-wrap: wrap; margin: 0; padding: 0; }
+        .nav a { display: block; padding: 15px 25px; color: white; text-decoration: none; }
+        .nav a:hover, .nav a.active { background: #0066cc; }
+        .container { max-width: 1200px; margin: 30px auto; padding: 0 20px; }
+        .card { background: white; border-radius: 10px; padding: 25px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .card h2 { color: #0066cc; margin-bottom: 20px; border-left: 4px solid #0066cc; padding-left: 15px; }
+        .chart-container { text-align: center; margin: 20px 0; }
+        .chart-container img { max-width: 100%; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .charts-grid { grid-template-columns: 1fr; } }
+        .footer { text-align: center; padding: 30px; color: #666; font-size: 14px; }
+        .back-btn { display: inline-block; padding: 10px 20px; background: #0066cc; color: white; text-decoration: none; border-radius: 5px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 数据分析中心</h1>
+        <p>多维度天气数据可视化分析</p>
+    </div>
+    
+    <nav class="nav">
+        <ul>
+            <li><a href="/">首页</a></li>
+            <li><a href="/current">当前天气</a></li>
+            <li><a href="/forecast">天气预报</a></li>
+            <li><a href="/analysis" class="active">数据分析</a></li>
+            <li><a href="/cities">城市对比</a></li>
+            <li><a href="/hdfs">HDFS管理</a></li>
+            <li><a href="/about">关于我们</a></li>
+        </ul>
+    </nav>
+    
+    <div class="container">
+        <a href="/" class="back-btn">← 返回首页</a>
+        
+        <div class="card">
+            <h2>🌡️ 各城市平均气温排名</h2>
+            <div class="chart-container">
+                <img src="data:image/png;base64,{{ temp_chart }}" alt="气温排名图表">
+            </div>
+        </div>
+        
+        <div class="charts-grid">
+            <div class="card">
+                <h2>🌤️ 天气类型分布</h2>
+                <div class="chart-container">
+                    <img src="data:image/png;base64,{{ dist_chart }}" alt="天气分布图表">
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2>📈 城市7天预报趋势</h2>
+                <div class="chart-container">
+                    <img src="data:image/png;base64,{{ forecast_chart }}" alt="预报趋势图表">
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>📋 分析结论</h2>
+            <div style="background:#f8f9fa;padding:20px;border-radius:8px;">
+                <p>• <strong>高温城市：</strong>深圳、广州气温最高，平均气温超过24°C</p>
+                <p style="margin-top:10px">• <strong>低温城市：</strong>哈尔滨、沈阳、天津气温最低，平均气温低于10°C</p>
+                <p style="margin-top:10px">• <strong>天气分布：</strong>多云天气为主要天气类型，占比约50%</p>
+                <p style="margin-top:10px">• <strong>趋势分析：</strong>未来7天南方城市气温稳定，北方城市温差较大</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <p>全国天气大数据分析平台 | 基于 Matplotlib + Flask</p>
+    </div>
+</body>
+</html>

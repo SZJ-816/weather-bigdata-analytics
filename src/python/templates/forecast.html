@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天气预报 - 全国天气大数据分析平台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Microsoft YaHei", Arial, sans-serif; background: #f5f7fa; }
+        .header { background: linear-gradient(135deg, #0066cc, #004499); color: white; padding: 20px; text-align: center; }
+        .header h1 { font-size: 28px; }
+        .nav { background: #333; }
+        .nav ul { list-style: none; display: flex; justify-content: center; flex-wrap: wrap; margin: 0; padding: 0; }
+        .nav a { display: block; padding: 15px 25px; color: white; text-decoration: none; }
+        .nav a:hover, .nav a.active { background: #0066cc; }
+        .container { max-width: 1200px; margin: 30px auto; padding: 0 20px; }
+        .card { background: white; border-radius: 10px; padding: 25px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .card h2 { color: #0066cc; margin-bottom: 20px; border-left: 4px solid #0066cc; padding-left: 15px; }
+        .forecast-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; }
+        .forecast-item { background: #f8f9fa; padding: 15px; border-radius: 8px; text-align: center; }
+        .forecast-item .date { font-weight: bold; color: #333; margin-bottom: 10px; }
+        .forecast-item .city { color: #0066cc; margin-bottom: 8px; }
+        .forecast-item .temp { font-size: 18px; color: #ff6b6b; }
+        .forecast-item .weather { font-size: 13px; color: #666; margin-top: 5px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; }
+        .footer { text-align: center; padding: 30px; color: #666; font-size: 14px; }
+        .back-btn { display: inline-block; padding: 10px 20px; background: #0066cc; color: white; text-decoration: none; border-radius: 5px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📅 7天天气预报</h1>
+        <p>未来一周天气趋势分析</p>
+    </div>
+    
+    <nav class="nav">
+        <ul>
+            <li><a href="/">首页</a></li>
+            <li><a href="/current">当前天气</a></li>
+            <li><a href="/forecast" class="active">天气预报</a></li>
+            <li><a href="/analysis">数据分析</a></li>
+            <li><a href="/cities">城市对比</a></li>
+            <li><a href="/hdfs">HDFS管理</a></li>
+            <li><a href="/about">关于我们</a></li>
+        </ul>
+    </nav>
+    
+    <div class="container">
+        <a href="/" class="back-btn">← 返回首页</a>
+        
+        <div class="card">
+            <h2>📆 预报数据概览</h2>
+            <p style="color:#666;">共 {{ data|length }} 条预报记录</p>
+        </div>
+        
+        <div class="card">
+            <h2>🗓️ 天气预报详情</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>城市</th>
+                        <th>预报日期</th>
+                        <th>气温</th>
+                        <th>天气状况</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in data %}
+                    <tr>
+                        <td><strong>{{ item.city }}</strong></td>
+                        <td>{{ item.forecast_date }}</td>
+                        <td style="color:#ff6b6b;font-weight:bold;">{{ item.temp }}</td>
+                        <td>{{ item.weather }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <p>全国天气大数据分析平台 | 数据来源：Open-Meteo API</p>
+    </div>
+</body>
+</html>

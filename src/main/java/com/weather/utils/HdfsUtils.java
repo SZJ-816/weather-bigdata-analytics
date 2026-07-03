@@ -1,70 +1,103 @@
 package com.weather.utils;
 
+import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.fs.*;
-import org.apache.hadoop.io.IOUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.ArrayList;
-import java.util.List;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 
 @Component
 public class HdfsUtils {
-
-    private static final Logger log = LoggerFactory.getLogger(HdfsUtils.class);
-
-    @Autowired
-    @Qualifier("fileSystem")
-    private FileSystem fs;
-
-    /** 创建目录（递归） */
-    public boolean mkdirs(String dir) {
-        try {
-            Path p = new Path(dir);
-            if (fs.exists(p)) {
-                log.info("HDFS 目录已存在: {}", dir);
-                return true;
-            }
-            boolean ok = fs.mkdirs(p);
-            log.info("创建 HDFS 目录 {} : {}", dir, ok);
-            return ok;
-        } catch (Exception e) {
-            log.error("创建目录失败 {}", dir, e);
-            return false;
-        }
+    
+    private Configuration configuration;
+    
+    public HdfsUtils() {
+        this.configuration = new Configuration();
+        configuration.set("fs.defaultFS", "hdfs://192.168.146.128:9000");
+        configuration.set("dfs.replication", "1");
     }
-
-    /** 上传本地文件到 HDFS（覆盖） */
-    public boolean upload(String localPath, String hdfsPath) {
-        try (InputStream in = new FileInputStream(localPath);
-             OutputStream out = fs.create(new Path(hdfsPath), true)) {
-            IOUtils.copyBytes(in, out, 4096, true);
-            log.info("上传成功 {} -> {}", localPath, hdfsPath);
+    
+    public boolean uploadFile(String localPath, String hdfsPath) {
+        try {
+            FileSystem fs = FileSystem.get(configuration);
+            Path src = new Path(localPath);
+            Path dst = new Path(hdfsPath);
+            fs.copyFromLocalFile(src, dst);
+            fs.close();
+            System.out.println("上传成功: " + localPath + " -> " + hdfsPath);
             return true;
         } catch (Exception e) {
-            log.error("上传失败 {} -> {}", localPath, hdfsPath, e);
+            System.err.println("上传失败: " + e.getMessage());
+            e.printStackTrace();
             return false;
         }
     }
-
-    /** 列出目录下所有文件（返回完整 HDFS URI） */
-    public List<String> listFiles(String dir) {
-        List<String> list = new ArrayList<>();
+    
+    public boolean downloadFile(String hdfsPath, String localPath) {
         try {
-            RemoteIterator<LocatedFileStatus> it = fs.listFiles(new Path(dir), false);
-            while (it.hasNext()) {
-                LocatedFileStatus file = it.next();
-                list.add(file.getPath().toString());
-            }
+            FileSystem fs = FileSystem.get(configuration);
+            Path src = new Path(hdfsPath);
+            Path dst = new Path(localPath);
+            fs.copyToLocalFile(src, dst);
+            fs.close();
+            return true;
         } catch (Exception e) {
-            log.error("列文件失败 {}", dir, e);
+            System.err.println("下载失败: " + e.getMessage());
+            return false;
         }
-        return list;
+    }
+    
+    public boolean deleteFile(String hdfsPath) {
+        try {
+            FileSystem fs = FileSystem.get(configuration);
+            Path path = new Path(hdfsPath);
+            boolean result = fs.delete(path, true);
+            fs.close();
+            return result;
+        } catch (Exception e) {
+            System.err.println("删除失败: " + e.getMessage());
+            return false;
+        }
+    }
+    
+    public boolean exists(String hdfsPath) {
+        try {
+            FileSystem fs = FileSystem.get(configuration);
+            Path path = new Path(hdfsPath);
+            boolean result = fs.exists(path);
+            fs.close();
+            return result;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+    
+    public FileStatus[] listFiles(String hdfsPath) {
+        try {
+            FileSystem fs = FileSystem.get(configuration);
+            Path path = new Path(hdfsPath);
+            FileStatus[] files = fs.listStatus(path);
+            fs.close();
+            return files;
+        } catch (Exception e) {
+            System.err.println("列出文件失败: " + e.getMessage());
+            return new FileStatus[0];
+        }
+    }
+    
+    public boolean mkdirs(String hdfsPath) {
+        try {
+            FileSystem fs = FileSystem.get(configuration);
+            Path path = new Path(hdfsPath);
+            boolean result = fs.mkdirs(path);
+            fs.close();
+            return result;
+        } catch (Exception e) {
+            System.err.println("创建目录失败: " + e.getMessage());
+            return false;
+        }
     }
 }

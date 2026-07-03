@@ -1,210 +1,179 @@
 # -*- coding: utf-8 -*-
 """
-天气数据可视化脚本
-生成气温趋势图、极端天气分布图
+静态可视化报告生成脚本
 """
+import os
 import pandas as pd
 import matplotlib.pyplot as plt
-import base64
-import io
-import os
-import sys
-import warnings
 
-# 设置控制台输出编码
-if sys.platform == 'win32':
-    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+# 设置中文字体
+plt.rcParams['font.sans-serif'] = ['SimHei', 'DejaVu Sans']
+plt.rcParams['axes.unicode_minus'] = False
 
-warnings.filterwarnings("ignore")
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../data")
+OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "visual_results")
 
-# 配置中文字体 (Windows: SimHei, Mac: Heiti TC)
-plt.rcParams["font.family"] = "SimHei"
-plt.rcParams["axes.unicode_minus"] = False
-plt.style.use("ggplot")
-
-def parse_temp(temp_str):
-    """解析温度字符串，提取最高温度"""
-    if pd.isna(temp_str) or not isinstance(temp_str, str):
-        return None
-    
-    if "/" in temp_str:
-        try:
-            max_temp, min_temp = temp_str.replace("°C", "").split("/")
-            return float(max_temp)
-        except:
-            return None
-    elif "°C" in temp_str:
-        try:
-            return float(temp_str.replace("°C", ""))
-        except:
-            return None
+def load_data():
+    data_file = os.path.join(DATA_DIR, "weather_data.csv")
+    if os.path.exists(data_file):
+        return pd.read_csv(data_file)
     return None
 
-def generate_avg_temp_chart(csv_path):
-    """
-    生成平均气温柱状图
-    基于真实数据计算各城市平均最高气温
-    """
-    try:
-        df = pd.read_csv(csv_path)
-    except FileNotFoundError:
-        print(f"未找到数据文件：{csv_path}")
-        print("请先运行数据爬虫：python weather_crawler.py")
-        return None
+def generate_charts(df):
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
     
-    # 过滤预报数据
-    forecast_df = df[df['type'] == 'forecast'].copy()
+    # 1. 气温统计图
+    df['temp_num'] = df['temp'].str.replace('°C', '').str.split('/').str[0].astype(float)
+    current = df[df['type'] == 'current'].sort_values('temp_num', ascending=False)
     
-    # 提取最高温度
-    forecast_df['max_temp'] = forecast_df['temp'].apply(parse_temp)
-    
-    # 删除无效数据
-    forecast_df = forecast_df.dropna(subset=['max_temp'])
-    
-    # 计算各城市平均最高气温
-    avg_temp = forecast_df.groupby('city')['max_temp'].mean().reset_index()
-    avg_temp.columns = ['city', 'avg_max_temp']
-    
-    # 排序并取前 10
-    avg_temp = avg_temp.sort_values('avg_max_temp', ascending=False).head(10)
-    
-    plt.figure(figsize=(12, 6))
-    bars = plt.bar(avg_temp['city'], avg_temp['avg_max_temp'], color="#FF6B6B", alpha=0.8)
+    fig, ax = plt.subplots(figsize=(14, 8))
+    colors = ['#ff6b6b' if t >= 30 else '#4ecdc4' if t >= 20 else '#45b7d1' for t in current['temp_num']]
+    bars = ax.barh(current['city'], current['temp_num'], color=colors)
+    ax.set_xlabel('Temperature (°C)', fontsize=12)
+    ax.set_title('各城市当前气温统计', fontsize=16, fontweight='bold')
+    ax.invert_yaxis()
     
     # 添加数值标签
-    for bar, temp in zip(bars, avg_temp['avg_max_temp']):
-        plt.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.2, 
-                f"{temp:.1f}°C", ha='center', va='bottom', fontsize=10)
+    for bar, temp in zip(bars, current['temp_num']):
+        ax.text(bar.get_width() + 0.5, bar.get_y() + bar.get_height()/2, 
+                f'{temp}°C', va='center', fontsize=10)
     
-    plt.title("全国主要城市平均最高气温 TOP10", fontsize=16, pad=20)
-    plt.xlabel("城市", fontsize=12)
-    plt.ylabel("平均最高气温 (°C)", fontsize=12)
-    plt.xticks(rotation=45, ha="right")
-    plt.grid(axis="y", alpha=0.3)
     plt.tight_layout()
-    
-    # 保存为 Base64
-    buf = io.BytesIO()
-    plt.savefig(buf, format="png", dpi=300, bbox_inches="tight")
-    buf.seek(0)
-    img_base64 = base64.b64encode(buf.read()).decode("utf-8")
+    plt.savefig(os.path.join(OUTPUT_DIR, 'temp_chart.png'), dpi=150, bbox_inches='tight')
     plt.close()
-    return img_base64
-
-def generate_weather_dist_chart(csv_path):
-    """生成天气状况分布图"""
-    try:
-        df = pd.read_csv(csv_path)
-    except FileNotFoundError:
-        print(f"未找到数据文件：{csv_path}")
-        return None
+    print("生成图表: temp_chart.png")
     
-    # 统计天气状况分布
-    weather_counts = df['weather'].value_counts()
+    # 2. 天气分布图
+    weather_dist = df[df['type'] == 'current']['weather'].value_counts()
     
-    plt.figure(figsize=(10, 6))
-    colors = plt.cm.Set3(range(len(weather_counts)))
-    plt.pie(weather_counts.values, labels=weather_counts.index, 
-           autopct="%1.1f%%", startangle=140, colors=colors)
-    plt.title("全国天气状况分布", fontsize=16, pad=20)
+    fig, ax = plt.subplots(figsize=(10, 8))
+    colors_pie = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#ffeaa7', '#dfe6e9', '#a29bfe']
+    wedges, texts, autotexts = ax.pie(weather_dist.values, labels=weather_dist.index, 
+                                       autopct='%1.1f%%', startangle=90,
+                                       colors=colors_pie[:len(weather_dist)])
+    ax.set_title('天气类型分布', fontsize=16, fontweight='bold')
+    
     plt.tight_layout()
-    
-    buf = io.BytesIO()
-    plt.savefig(buf, format="png", dpi=300, bbox_inches="tight")
-    buf.seek(0)
-    img_base64 = base64.b64encode(buf.read()).decode("utf-8")
+    plt.savefig(os.path.join(OUTPUT_DIR, 'dist_chart.png'), dpi=150, bbox_inches='tight')
     plt.close()
-    return img_base64
-
-def generate_temp_trend_chart(csv_path):
-    """生成气温趋势图"""
-    try:
-        df = pd.read_csv(csv_path)
-    except FileNotFoundError:
-        print(f"未找到数据文件：{csv_path}")
-        return None
+    print("生成图表: dist_chart.png")
     
-    # 过滤预报数据
-    forecast_df = df[df['type'] == 'forecast'].copy()
-    forecast_df['max_temp'] = forecast_df['temp'].apply(parse_temp)
-    forecast_df = forecast_df.dropna(subset=['max_temp'])
-    
-    # 按日期和城市分组趋势
-    trend_df = forecast_df.groupby(['forecast_date', 'city'])['max_temp'].mean().reset_index()
-    
-    # 选取前 5 个城市进行趋势展示
-    top5_cities = trend_df['city'].value_counts().head(5).index
-    trend_df = trend_df[trend_df['city'].isin(top5_cities)]
-    
-    plt.figure(figsize=(14, 7))
-    for city in top5_cities:
-        city_data = trend_df[trend_df['city'] == city]
-        plt.plot(city_data['forecast_date'], city_data['max_temp'], 
-                marker='o', label=city, linewidth=2)
-    
-    plt.title("主要城市气温趋势 (未来 7 天)", fontsize=16, pad=20)
-    plt.xlabel("日期", fontsize=12)
-    plt.ylabel("平均气温 (°C)", fontsize=12)
-    plt.legend(loc='best')
-    plt.grid(True, alpha=0.3)
-    plt.xticks(rotation=45)
-    plt.tight_layout()
-    
-    buf = io.BytesIO()
-    plt.savefig(buf, format="png", dpi=300, bbox_inches="tight")
-    buf.seek(0)
-    img_base64 = base64.b64encode(buf.read()).decode("utf-8")
-    plt.close()
-    return img_base64
-
-if __name__ == "__main__":
-    print("生成天气可视化图表...")
-    
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    project_root = os.path.dirname(script_dir)
-    data_path = os.path.join(project_root, "data", "weather_data.csv")
-    output_dir = os.path.join(project_root, "visual_results")
-    
-    print(f"项目根目录：{project_root}")
-    print(f"数据文件：{data_path}")
-    
-    # 生成图表
-    temp_chart = generate_avg_temp_chart(data_path)
-    if temp_chart:
-        dist_chart = generate_weather_dist_chart(data_path)
-        trend_chart = generate_temp_trend_chart(data_path)
+    # 3. 气温趋势图 (预报)
+    forecast = df[df['type'] == 'forecast']
+    if not forecast.empty and 'forecast_date' in forecast.columns:
+        cities = ['北京', '上海', '广州', '深圳', '成都']
         
-        # 保存为 HTML
-        html_content = f"""<!DOCTYPE html>
-<html>
+        fig, ax = plt.subplots(figsize=(14, 6))
+        for city in cities:
+            city_data = forecast[forecast['city'] == city].head(7)
+            if not city_data.empty:
+                ax.plot(city_data['forecast_date'], city_data['temp_num'], 
+                       marker='o', linewidth=2, label=city)
+        
+        ax.set_xlabel('Date', fontsize=12)
+        ax.set_ylabel('Temperature (°C)', fontsize=12)
+        ax.set_title('主要城市7天天气预报', fontsize=16, fontweight='bold')
+        ax.legend()
+        ax.grid(True, alpha=0.3)
+        plt.xticks(rotation=45)
+        
+        plt.tight_layout()
+        plt.savefig(os.path.join(OUTPUT_DIR, 'trend_chart.png'), dpi=150, bbox_inches='tight')
+        plt.close()
+        print("生成图表: trend_chart.png")
+
+def generate_html_report(df):
+    current = df[df['type'] == 'current'].copy()
+    current['temp_num'] = current['temp'].str.replace('°C', '').str.split('/').str[0].astype(float)
+    
+    avg_temp = current.groupby('city')['temp_num'].mean().sort_values(ascending=False)
+    weather_dist = df['weather'].value_counts()
+    
+    html = f"""<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
-    <title>全国天气大数据分析</title>
+    <meta charset="UTF-8">
+    <title>全国天气数据分析报告</title>
     <style>
-        body {{ font-family: Arial, sans-serif; text-align: center; padding: 20px; background: #f5f5f5; }}
-        h1 {{ color: #333; margin-bottom: 30px; }}
-        h2 {{ color: #555; margin-top: 40px; }}
-        img {{ max-width: 800px; margin: 20px 0; box-shadow: 0 4px 8px rgba(0,0,0,0.1); border-radius: 8px; }}
-        .report {{ background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); max-width: 1000px; margin: 0 auto; }}
+        body {{ font-family: "Microsoft YaHei", Arial, sans-serif; margin: 0; padding: 20px; background: #f5f7fa; }}
+        .container {{ max-width: 1200px; margin: 0 auto; }}
+        h1 {{ text-align: center; color: #0066cc; }}
+        h2 {{ color: #333; border-left: 4px solid #0066cc; padding-left: 10px; }}
+        .card {{ background: white; padding: 20px; margin: 20px 0; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }}
+        table {{ width: 100%; border-collapse: collapse; }}
+        th, td {{ padding: 12px; text-align: left; border-bottom: 1px solid #eee; }}
+        th {{ background: #f8f9fa; }}
+        .charts {{ display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }}
+        .chart img {{ width: 100%; border-radius: 8px; }}
+        .stat {{ display: inline-block; background: #0066cc; color: white; padding: 15px 25px; border-radius: 8px; margin: 5px; text-align: center; }}
+        .stat .num {{ font-size: 24px; font-weight: bold; }}
+        .stat .label {{ font-size: 14px; }}
     </style>
 </head>
 <body>
-    <div class="report">
-        <h1>全国天气大数据分析结果</h1>
-        <h2>平均最高气温 TOP10</h2>
-        <img src="data:image/png;base64,{temp_chart}" />
-        {f'<h2>天气状况分布</h2><img src="data:image/png;base64,{dist_chart}" />' if dist_chart else ''}
-        {f'<h2>气温趋势图</h2><img src="data:image/png;base64,{trend_chart}" />' if trend_chart else ''}
-        <p style="margin-top: 40px; color: #888;">数据更新时间：2026-03-27</p>
+    <div class="container">
+        <h1>🌤️ 全国天气数据分析报告</h1>
+        <p style="text-align:center; color:#666;">生成时间: {pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
+        
+        <div class="card">
+            <div class="stat">
+                <div class="num">{len(current)}</div>
+                <div class="label">监测城市</div>
+            </div>
+            <div class="stat">
+                <div class="num">{len(df)}</div>
+                <div class="label">数据记录</div>
+            </div>
+            <div class="stat">
+                <div class="num">{avg_temp.max():.1f}°C</div>
+                <div class="label">最高气温</div>
+            </div>
+            <div class="stat">
+                <div class="num">{avg_temp.min():.1f}°C</div>
+                <div class="label">最低气温</div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>📊 各城市平均气温</h2>
+            <table>
+                <tr><th>城市</th><th>平均气温</th></tr>
+                {''.join(f"<tr><td>{city}</td><td><strong>{temp:.1f}°C</strong></td></tr>" for city, temp in avg_temp.items())}
+            </table>
+        </div>
+        
+        <div class="card">
+            <h2>📈 数据可视化图表</h2>
+            <div class="charts">
+                <div class="chart"><img src="temp_chart.png" alt="气温统计"></div>
+                <div class="chart"><img src="dist_chart.png" alt="天气分布"></div>
+            </div>
+        </div>
     </div>
 </body>
 </html>"""
-        
-        os.makedirs(output_dir, exist_ok=True)
-        output_file = os.path.join(output_dir, "weather_report.html")
-        with open(output_file, "w", encoding="utf-8") as f:
-            f.write(html_content)
-        
-        print(f"可视化报告已生成：{output_file}")
-        print("请在浏览器中打开该文件查看完整报告")
-    else:
-        print("无法生成报告，请检查数据文件")
+    
+    report_file = os.path.join(OUTPUT_DIR, 'weather_report.html')
+    with open(report_file, 'w', encoding='utf-8') as f:
+        f.write(html)
+    print(f"生成报告: {report_file}")
+
+def main():
+    print("=" * 50)
+    print("  天气数据可视化报告生成")
+    print("=" * 50)
+    
+    df = load_data()
+    if df is None:
+        print("错误: 数据文件不存在，请先运行爬虫")
+        return
+    
+    print(f"加载数据: {len(df)} 条记录")
+    
+    generate_charts(df)
+    generate_html_report(df)
+    
+    print("\n完成! 打开 visual_results/weather_report.html 查看报告")
+
+if __name__ == "__main__":
+    main()
